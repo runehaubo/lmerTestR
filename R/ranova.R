@@ -172,7 +172,7 @@ ranova <- function(model, reduce.terms=TRUE, ...) {
     stop("Model should have at least one random-effects term")
 
   # Reconstruct formula:
-  orig_lhs <- orig_form[[2]]
+  orig_lhs <- deparse2(orig_form[[2]])
   fe_rhs <- deparse2(nobars(orig_rhs))
   reforms <- findbars_x(orig_rhs, default.special = NULL, 
                          specials = .known_specials,

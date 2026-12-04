@@ -278,6 +278,23 @@ stopifnot(
   all(an2[2:3, "Df"] == 3L)
 )
 
+# Keep a transformed response when reconstructing the reduced formula (#63):
+fm_log <- lmer(log(Reaction) ~ Days + (1 | Subject), data = sleepstudy, REML = FALSE)
+lm_log <- lm(log(Reaction) ~ Days, data = sleepstudy)
+for (reduce in c(TRUE, FALSE)) {
+  an <- ranova(fm_log, reduce.terms = reduce)
+  reduced <- attr(an, "formulae")[[1L]]
+  stopifnot(
+    identical(reduced[[2L]], quote(log(Reaction))),
+    all.equal(an[2L, "logLik"], as.numeric(logLik(lm_log)), tolerance = TOL)
+  )
+}
+fm_log_step <- get_model(step(fm_log))
+stopifnot(
+  identical(formula(fm_log_step)[[2L]], quote(log(Reaction))),
+  nobs(fm_log_step) == nobs(fm_log)
+)
+
 ######## Functions of terms in random effects:
 model <- lmer(Preference ~ sens2 + Gender + (log(10+sens2) | Consumer),
               data=carrots)
