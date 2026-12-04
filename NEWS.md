@@ -1,3 +1,8 @@
+lmerTest (development version)
+------------------
+
+- Fix `ranova()` and `step()` for models with a transformed response (#63).
+
 lmerTest 3.2-1 (February 2026)
 ------------------
 
