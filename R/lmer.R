@@ -173,10 +173,18 @@ as_lmerModLT <- function(model, devfun, tol=1e-8) {
   # Set relevant slots of the new model object:
   res@sigma <- sigma(model)
   res@vcov_beta <- as.matrix(vcov(model))
-  # Compute Hessian:
+  # Differentiate in units of the fitted residual SD so that perturbations
+  # of sigma remain relative to its size when the response is rescaled.
   varpar_opt <- getVarPar(model)
-  h <- numDeriv::hessian(func=devfun_vp, x=varpar_opt, devfun=devfun,
-                         reml=is_reml)
+  parameter_scale <- rep(1, length(varpar_opt))
+  if (is.finite(res@sigma) && res@sigma > 0) {
+    parameter_scale[length(parameter_scale)] <- res@sigma
+  }
+  scaled_opt <- varpar_opt / parameter_scale
+  h <- numDeriv::hessian(
+    func = function(varpar) devfun_vp(varpar * parameter_scale, devfun, is_reml),
+    x = scaled_opt
+  )
   # Eigen decompose the Hessian:
   eig_h <- eigen(h, symmetric=TRUE)
   evals <- eig_h$values
@@ -203,9 +211,13 @@ as_lmerModLT <- function(model, devfun, tol=1e-8) {
   h_inv <- with(eig_h, {
     vectors[, pos, drop=FALSE] %*% diag(1/values[pos], nrow=q) %*%
       t(vectors[, pos, drop=FALSE]) })
-  res@vcov_varpar <- 2 * h_inv # vcov(varpar)
-  # Compute Jacobian of cov(beta) for each varpar and save in list:
-  Jac <- numDeriv::jacobian(func=get_covbeta, x=varpar_opt, devfun=devfun)
+  # Convert the covariance and Jacobian back to the original parameter units.
+  res@vcov_varpar <- 2 * h_inv * tcrossprod(parameter_scale)
+  Jac <- numDeriv::jacobian(
+    func = function(varpar) get_covbeta(varpar * parameter_scale, devfun),
+    x = scaled_opt
+  )
+  Jac <- sweep(Jac, 2L, parameter_scale, "/")
   res@Jac_list <- lapply(1:ncol(Jac), function(i)
     array(Jac[, i], dim=rep(length(res@beta), 2))) # k-list of Jacobian matrices
   # Ensure that the reCovs and upper attributes are set on the model object
@@ -237,8 +249,8 @@ getVarPar <- function(object) {
 #'
 #' @param model and lmer model-object (of class 'lmerMod') -- the result of a
 #' call to \code{lme4::lmer()}
-#' @param tol tolerance for determining of eigenvalues are negative, zero or
-#' positive
+#' @param tol tolerance for classifying Hessian eigenvalues. The Hessian
+#'   expresses the residual standard deviation relative to its fitted value.
 #'
 #' @return an object of class \code{'lmerModLmerTest'} which sets the following
 #' slots:

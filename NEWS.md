@@ -1,3 +1,8 @@
+lmerTest development version
+------------------
+
+- Keep Satterthwaite degrees of freedom stable when rescaling the response (issue #66).
+
 lmerTest 3.2-1 (February 2026)
 ------------------
 

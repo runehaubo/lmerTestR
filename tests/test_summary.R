@@ -36,6 +36,16 @@ stopifnot(all( # rownames
   names(fixef(fm)) == rownames(mat)
 ))
 
+## GH #66: Satterthwaite degrees of freedom are independent of response units.
+ham_response <- transform(ham, liking_small = Informed.liking * 1e-6)
+ham_fit <- lmer(Informed.liking ~ 1 + (1 | Consumer), data = ham_response)
+ham_fit_small <- lmer(liking_small ~ 1 + (1 | Consumer), data = ham_response)
+stopifnot(
+  isTRUE(all.equal(unname(coef(summary(ham_fit))[, "df"]), 80, tolerance = 1e-4)),
+  isTRUE(all.equal(coef(summary(ham_fit_small))[, "df"],
+                   coef(summary(ham_fit))[, "df"], tolerance = 1e-4))
+)
+
 ## Test pass of 'correlation' argument to lme4:::summary.merMod:
 x <- capture.output(summary(fm))
 x_nocor <- capture.output(summary(fm, correlation=FALSE))
