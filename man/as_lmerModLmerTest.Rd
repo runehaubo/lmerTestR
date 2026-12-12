@@ -10,8 +10,8 @@ as_lmerModLmerTest(model, tol = 1e-08)
 \item{model}{and lmer model-object (of class 'lmerMod') -- the result of a
 call to \code{lme4::lmer()}}
 
-\item{tol}{tolerance for determining of eigenvalues are negative, zero or
-positive}
+\item{tol}{tolerance for classifying Hessian eigenvalues. The Hessian
+expresses the residual standard deviation relative to its fitted value.}
 }
 \value{
 an object of class \code{'lmerModLmerTest'} which sets the following
