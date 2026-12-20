@@ -278,7 +278,7 @@ contest1D.lmerModLmerTest <- function(model, L, rhs=0,
     return(mk_ttable(o, o, o))
   }
   if(any(is.na(L))) return(mk_ttable(NA_real_, NA_real_, NA_real_))
-  estimate <- sum(L * model@beta) # contrast estimate
+  estimate <- sum(L * get_contrast_beta(model)) # contrast estimate
   if(method == "Kenward-Roger") { # Handle KR method:
     ans <- get_KR1D(model, L) # get var(contrast) and ddf
     if(!ans$error) {
@@ -307,6 +307,7 @@ get_KR1D <- function(model, L) {
   if(!requireNamespace("pbkrtest", quietly = TRUE))
     stop("pbkrtest package required for Kenward-Roger's method",
          call.=FALSE)
+  check_KR_autoscale(model)
   ## Add warning as faulty results have been seen with R version 3.3.2 cf https://github.com/hojsgaard/pbkrtest/issues/1
   ## It may also be related to the Matrix version: an unstated dependency in pbkrtest.
   if(getRversion() < "3.3.2")
@@ -413,6 +414,7 @@ contestMD.lmerModLmerTest <- function(model, L, rhs=0,
     if(!requireNamespace("pbkrtest", quietly = TRUE))
       stop("pbkrtest package required for Kenward-Roger's method",
            call.=FALSE)
+    check_KR_autoscale(model)
     if(getRversion() < "3.3.2") # See comments above.
       warning("Kenward-Roger may give faulty results with R <= 3.3.2")
     if(qr(L)$rank < nrow(L) && !all(rhs == 0))
@@ -439,7 +441,7 @@ contestMD.lmerModLmerTest <- function(model, L, rhs=0,
     return(mk_Ftable(Fvalue=res[["t value"]]^2, ndf=1L, ddf=res$df,
                      sigma=model@sigma))
   } # multi-D case proceeds:
-  beta <- model@beta
+  beta <- get_contrast_beta(model)
   # Adjust beta for rhs:
   if(!all(rhs == 0)) beta <- beta - drop(MASS::ginv(L) %*% rhs)
   # Compute Var(L beta) and eigen-decompose:
@@ -475,6 +477,16 @@ contestMD.lmerModLmerTest <- function(model, L, rhs=0,
   # Compute ddf for the F-value:
   ddf <- get_Fstat_ddf(nu_m, tol=1e-8)
   mk_Ftable(Fvalue, ndf=q, ddf=ddf, sigma=model@sigma)
+}
+
+# pbkrtest combines the scaled design with an unscaled covariance matrix.
+check_KR_autoscale <- function(model) {
+  X <- getME(model, "X")
+  if(length(attr(X, "scaled:scale", exact=TRUE)) &&
+     !is.null(attr(X, "scaled:center", exact=TRUE)))
+    stop(paste("Kenward-Roger inference is unavailable for autoscaled fits.",
+               "Use Satterthwaite degrees of freedom or rescale predictors before fitting."),
+         call.=FALSE)
 }
 
 

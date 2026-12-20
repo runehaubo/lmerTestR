@@ -211,7 +211,39 @@ as_lmerModLT <- function(model, devfun, tol=1e-8) {
   # Ensure that the reCovs and upper attributes are set on the model object
   # that are required by the >= 2.0-0 version lme4:
   res <- forceNewMerMod_safe(res, reference = model)
+  # RX is in the fitted design's units, whereas vcov(model) uses the original
+  # predictor units. Apply the same change of basis to the derivatives.
+  transform <- get_autoscale_matrix(model)
+  if(!is.null(transform)) {
+    res@Jac_list <- lapply(res@Jac_list, function(J)
+      tcrossprod(transform %*% J, transform))
+  }
   res
+}
+
+get_autoscale_matrix <- function(model) {
+  X <- getME(model, "X")
+  scales <- attr(X, "scaled:scale", exact=TRUE)
+  centres <- attr(X, "scaled:center", exact=TRUE)
+  if(!length(scales) || is.null(centres)) return(NULL)
+
+  intercept <- match("(Intercept)", colnames(X))
+  # lme4 may omit the scaling names when there is only one predictor.
+  scaled <- if(is.null(names(scales))) which(colnames(X) != "(Intercept)") else
+    match(names(scales), colnames(X))
+  if(!is.null(names(scales)) && !is.null(names(centres)))
+    centres <- centres[names(scales)]
+  transform <- diag(ncol(X))
+  transform[cbind(scaled, scaled)] <- 1 / scales
+  if(!is.na(intercept))
+    transform[intercept, scaled] <- -centres / scales
+  transform
+}
+
+get_contrast_beta <- function(model) {
+  transform <- get_autoscale_matrix(model)
+  if(is.null(transform)) return(fixef(model))
+  drop(transform %*% model@beta)
 }
 
 #' @importFrom utils packageVersion
